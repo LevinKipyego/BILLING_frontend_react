@@ -7,6 +7,7 @@ export interface Plan {
   rate_limit?: string;
   mikrotik_profile?: string;
   mikrotik?: string;
+  device_no?: number;
   service_type?: "HOTSPOT" | "PPPOE" | "IPOE";
 }
 

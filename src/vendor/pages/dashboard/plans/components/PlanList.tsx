@@ -229,6 +229,7 @@ export default function PlanList({
                     <th className="px-4 py-4 text-right font-semibold">Price</th>
                     <th className="px-4 py-4 text-center font-semibold">Duration</th>
                     <th className="px-4 py-4 text-center font-semibold">Speed</th>
+                    <th className="px-4 py-4 text-center font-semibold">Number of Devices</th>
                     <th className="px-4 py-4 text-center font-semibold">HTML</th>
                     <th className="px-5 py-4 text-right font-semibold">Actions</th>
                   </tr>
@@ -274,6 +275,12 @@ export default function PlanList({
                       <td className="px-4 py-4 text-center">
                         <span className="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
                           {plan.rate_limit || "Unlimited"}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-4 text-center">
+                        <span className="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                          {plan.device_no || 1}
                         </span>
                       </td>
 

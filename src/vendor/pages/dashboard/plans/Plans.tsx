@@ -34,10 +34,12 @@ const ITEMS_PER_PAGE = 7;
 const INITIAL_FORM = {
   name: "",
   price: "",
+  device_no: 1,
   rate_limit: "5M/5M",
   mikrotik: "",
   service_type: "HOTSPOT",
   is_featured: true,
+  
 };
 
 type PlanFormState = typeof INITIAL_FORM;
@@ -322,6 +324,7 @@ export default function Plans() {
     const payload = {
       name: form.name.trim(),
       price,
+      device_no: Number(form.device_no),
       duration_minutes: duration,
       rate_limit: form.rate_limit,
       mikrotik: form.mikrotik
@@ -411,6 +414,7 @@ export default function Plans() {
     setForm({
       name: plan.name ?? "",
       price: String(plan.price ?? ""),
+      device_no: Number(plan.device_no ?? 1),
       rate_limit: plan.rate_limit || "5M/5M",
       mikrotik: String(
         plan.mikrotik || plan.mikrotik_profile || "",
