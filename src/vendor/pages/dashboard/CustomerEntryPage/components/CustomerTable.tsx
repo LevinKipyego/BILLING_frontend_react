@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Users, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Users,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
+  Check,
+  Phone,
+  MapPin,
+} from "lucide-react";
 
 import CustomerRow from "./CustomerRow";
 import CustomerActions from "./CustomerActions";
@@ -11,15 +21,48 @@ import type { Customer } from "../types/types";
 import type { MikrotikDevice } from "../../../../types/device";
 import { formatDate } from "../renewsubscriptions/utils/date";
 
+export interface CustomerLocationFields {
+  location?: string | null;
+  address?: string | null;
+  building?: string | null;
+  floor?: string | null;
+  phone_number?: string | null;
+  phone?: string | null;
+}
+
+export type CustomerWithDetails = Customer & CustomerLocationFields;
+
 interface Props {
-  customers: Customer[];
+  customers: CustomerWithDetails[];
   mikrotikDevices: MikrotikDevice[];
   loading?: boolean;
-  onViewCustomer(customer: Customer): void;
-  onCreatePPPoE(customer: Customer): void;
-  onRenewCustomer?(customer: Customer, responseData?: unknown): void;
-  onSuspendCustomer?(customer: Customer, responseData?: unknown): void;
-  onDeleteCustomer?(customer: Customer, responseData?: unknown): void;
+  onViewCustomer(customer: CustomerWithDetails): void;
+  onCreatePPPoE(customer: CustomerWithDetails): void;
+  onRenewCustomer?(customer: CustomerWithDetails, responseData?: unknown): void;
+  onSuspendCustomer?(customer: CustomerWithDetails, responseData?: unknown): void;
+  onDeleteCustomer?(customer: CustomerWithDetails, responseData?: unknown): void;
+}
+
+function getCustomerPhone(customer: CustomerWithDetails): string {
+  return (customer.phone_number || customer.phone || "").trim();
+}
+
+function formatLocationSummary(customer: CustomerWithDetails): {
+  primary: string;
+  secondary: string;
+} {
+  const parts: string[] = [];
+  if (customer.building?.trim()) parts.push(customer.building.trim());
+  if (customer.floor?.trim()) parts.push(`Floor ${customer.floor.trim()}`);
+  if (customer.address?.trim()) parts.push(customer.address.trim());
+
+  const location = (customer.location || "").trim();
+  const primary = location || parts[0] || "-";
+  const secondary = location
+    ? parts.join(" • ")
+    : parts.slice(1).join(" • ");
+
+  return { primary, secondary };
 }
 
 function isConfirmedRenewalResponse(responseData?: unknown): boolean {
@@ -49,7 +92,10 @@ function extractResponseMessage(data: unknown, fallback: string): string {
   return fallback;
 }
 
-function mergeRenewalIntoCustomer(customer: Customer, responseData?: unknown): Customer {
+function mergeRenewalIntoCustomer(
+  customer: CustomerWithDetails,
+  responseData?: unknown,
+): CustomerWithDetails {
   let planName = customer.plan_name;
   let expiresAt = customer.expires_at;
 
@@ -83,6 +129,59 @@ function mergeRenewalIntoCustomer(customer: Customer, responseData?: unknown): C
   };
 }
 
+function CopyButton({
+  value,
+  label,
+  className = "",
+}: {
+  value: string;
+  label: string;
+  className?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  if (!value) return null;
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = value;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      title={copied ? `Copied ${label}` : `Copy ${label}: ${value}`}
+      aria-label={copied ? `Copied ${label}` : `Copy ${label}`}
+      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
+        copied
+          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+          : "text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
+      } ${className}`}
+    >
+      {copied ? <Check size={12} className="shrink-0" /> : <Copy size={12} className="shrink-0" />}
+      <span>{copied ? "Copied" : label}</span>
+    </button>
+  );
+}
+
 export default function CustomerTable({
   customers,
   mikrotikDevices,
@@ -93,8 +192,7 @@ export default function CustomerTable({
   onSuspendCustomer,
   onDeleteCustomer,
 }: Props) {
-  // Local optimistic/synced list so rows update or disappear immediately
-  const [tableCustomers, setTableCustomers] = useState<Customer[]>(customers);
+  const [tableCustomers, setTableCustomers] = useState<CustomerWithDetails[]>(customers);
   const [banner, setBanner] = useState<{
     type: "success" | "error";
     message: string;
@@ -115,9 +213,11 @@ export default function CustomerTable({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const handleCustomerRenewed = (targetCustomer: Customer, responseData?: unknown) => {
+  const handleCustomerRenewed = (
+    targetCustomer: CustomerWithDetails,
+    responseData?: unknown,
+  ) => {
     if (!isConfirmedRenewalResponse(responseData)) {
-      // Opening renewal modal from row/action menu has no backend response yet
       onRenewCustomer?.(targetCustomer, responseData);
       return;
     }
@@ -139,7 +239,10 @@ export default function CustomerTable({
     onRenewCustomer?.(updatedCustomer, responseData);
   };
 
-  const handleCustomerSuspended = (updatedCustomer: Customer, responseData?: unknown) => {
+  const handleCustomerSuspended = (
+    updatedCustomer: CustomerWithDetails,
+    responseData?: unknown,
+  ) => {
     setTableCustomers((prev) =>
       prev.map((item) =>
         item.id === updatedCustomer.id
@@ -157,7 +260,10 @@ export default function CustomerTable({
     onSuspendCustomer?.(updatedCustomer, responseData);
   };
 
-  const handleCustomerDeleted = (deletedCustomer: Customer, responseData?: unknown) => {
+  const handleCustomerDeleted = (
+    deletedCustomer: CustomerWithDetails,
+    responseData?: unknown,
+  ) => {
     setTableCustomers((prev) => prev.filter((item) => item.id !== deletedCustomer.id));
     setBanner({
       type: "success",
@@ -169,10 +275,7 @@ export default function CustomerTable({
     onDeleteCustomer?.(deletedCustomer, responseData);
   };
 
-  const handleActionError = (
-    action: "suspend" | "delete",
-    message: string,
-  ) => {
+  const handleActionError = (action: "suspend" | "delete", message: string) => {
     setBanner({
       type: "error",
       message: message || `Failed to ${action} customer.`,
@@ -181,12 +284,20 @@ export default function CustomerTable({
 
   // 1. Filter Logic
   const filteredCustomers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
     return tableCustomers.filter((customer) => {
+      const phone = getCustomerPhone(customer).toLowerCase();
       const matchesSearch =
-        !searchQuery ||
-        customer.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        customer.username?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        customer.router_ip?.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        customer.full_name?.toLowerCase().includes(q) ||
+        customer.username?.toLowerCase().includes(q) ||
+        phone.includes(q) ||
+        customer.router_ip?.toLowerCase().includes(q) ||
+        customer.location?.toLowerCase().includes(q) ||
+        customer.address?.toLowerCase().includes(q) ||
+        customer.building?.toLowerCase().includes(q) ||
+        customer.floor?.toLowerCase().includes(q);
 
       let matchesStatus = true;
       if (statusFilter === "ACTIVE") {
@@ -248,9 +359,6 @@ export default function CustomerTable({
     setCurrentPage(1);
   };
 
-  // ---------------------------------------------------------------------------
-  // LOADING SKELETON STATE
-  // ---------------------------------------------------------------------------
   if (loading) {
     return (
       <div className="space-y-4">
@@ -269,6 +377,7 @@ export default function CustomerTable({
                 </div>
                 <div className="h-6 w-16 rounded-full bg-slate-200 dark:bg-gray-800" />
                 <div className="h-4 w-24 rounded bg-slate-200 dark:bg-gray-800" />
+                <div className="h-4 w-28 rounded bg-slate-200 dark:bg-gray-800" />
                 <div className="h-4 w-20 rounded bg-slate-200 dark:bg-gray-800" />
                 <div className="h-6 w-16 rounded-full bg-slate-200 dark:bg-gray-800" />
                 <div className="h-8 w-8 rounded bg-slate-200 dark:bg-gray-800 shrink-0" />
@@ -303,7 +412,6 @@ export default function CustomerTable({
 
   return (
     <div className="space-y-4">
-      {/* ACTION RESPONSE BANNER */}
       {banner && (
         <div
           role="status"
@@ -331,7 +439,6 @@ export default function CustomerTable({
         </div>
       )}
 
-      {/* FILTER COMPONENT INTEGRATION */}
       <CustomerFilter
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
@@ -344,7 +451,6 @@ export default function CustomerTable({
         mikrotikDevices={mikrotikDevices}
       />
 
-      {/* EMPTY STATE */}
       {!filteredCustomers.length ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-12 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 dark:bg-gray-800 text-slate-400 dark:text-slate-500">
@@ -363,6 +469,8 @@ export default function CustomerTable({
           <div className="grid gap-3 md:hidden">
             {paginatedCustomers.map((customer) => {
               const initial = customer.full_name?.charAt(0).toUpperCase() || "?";
+              const phone = getCustomerPhone(customer);
+              const loc = formatLocationSummary(customer);
 
               return (
                 <div
@@ -382,6 +490,12 @@ export default function CustomerTable({
                         <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                           @{customer.username}
                         </p>
+                        {phone && (
+                          <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-mono text-slate-600 dark:text-slate-300">
+                            <Phone size={11} className="shrink-0 text-slate-400" />
+                            <span>{phone}</span>
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -398,12 +512,38 @@ export default function CustomerTable({
                     </div>
                   </div>
 
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {customer.username && (
+                      <CopyButton value={customer.username} label="Account" />
+                    )}
+                    {phone && <CopyButton value={phone} label="Phone" />}
+                    {customer.router_ip && (
+                      <CopyButton value={customer.router_ip} label="IP" />
+                    )}
+                  </div>
+
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <StatusBadge customer={customer} />
                     <ServiceBadge service={customer.service_type} />
                   </div>
 
                   <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-gray-800 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <span className="text-[9px] font-medium uppercase tracking-[0.07em] text-slate-400 dark:text-slate-500 pt-0.5">
+                        Location
+                      </span>
+                      <div className="text-right">
+                        <div className="font-medium text-slate-900 dark:text-white">
+                          {loc.primary}
+                        </div>
+                        {loc.secondary && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {loc.secondary}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
                     <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                       <span className="text-[9px] font-medium uppercase tracking-[0.07em] text-slate-400 dark:text-slate-500">
                         Plan
@@ -451,6 +591,9 @@ export default function CustomerTable({
                       Customer
                     </th>
                     <th className="px-5 py-3.5 text-[9px] font-medium uppercase tracking-[0.07em]">
+                      Location
+                    </th>
+                    <th className="px-5 py-3.5 text-[9px] font-medium uppercase tracking-[0.07em]">
                       Service
                     </th>
                     <th className="px-5 py-3.5 text-[9px] font-medium uppercase tracking-[0.07em]">
@@ -468,19 +611,101 @@ export default function CustomerTable({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
-                  {paginatedCustomers.map((customer) => (
-                    <CustomerRow
-                      key={customer.id}
-                      customer={customer}
-                      onViewCustomer={onViewCustomer}
-                      onCreatePPPoE={onCreatePPPoE}
-                      onRenewCustomer={(c, responseData) =>
-                        handleCustomerRenewed(c, responseData)
-                      }
-                      onSuspendCustomer={handleCustomerSuspended}
-                      onDeleteCustomer={handleCustomerDeleted}
-                    />
-                  ))}
+                  {paginatedCustomers.map((customer) => {
+                    const phone = getCustomerPhone(customer);
+                    const loc = formatLocationSummary(customer);
+
+                    return (
+                      <tr
+                        key={customer.id}
+                        className="group transition-colors hover:bg-slate-50/80 dark:hover:bg-gray-800/40 align-top"
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="space-y-1">
+                            <div className="font-semibold text-sm text-slate-900 dark:text-white">
+                              {customer.full_name}
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                              @{customer.username}
+                            </div>
+                            {phone && (
+                              <div className="inline-flex items-center gap-1 text-xs font-mono text-slate-600 dark:text-slate-300">
+                                <Phone size={11} className="shrink-0 text-slate-400" />
+                                <span>{phone}</span>
+                              </div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                              {customer.username && (
+                                <CopyButton value={customer.username} label="Account" />
+                              )}
+                              {phone && <CopyButton value={phone} label="Phone" />}
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-3.5 text-xs">
+                          <div className="space-y-0.5 max-w-[220px]">
+                            <div className="inline-flex items-center gap-1 font-medium text-slate-900 dark:text-white">
+                              <MapPin size={12} className="shrink-0 text-slate-400" />
+                              <span className="truncate">{loc.primary}</span>
+                            </div>
+                            {loc.secondary && (
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                                {loc.secondary}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-3.5">
+                          <ServiceBadge service={customer.service_type} />
+                        </td>
+
+                        <td className="px-5 py-3.5 text-xs">
+                          <div className="font-medium text-slate-900 dark:text-white">
+                            {customer.plan_name ?? "-"}
+                          </div>
+                          {customer.expires_at && (
+                            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              {formatDate(customer.expires_at)}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="px-5 py-3.5 text-xs">
+                          <div className="font-medium text-slate-800 dark:text-slate-200">
+                            {customer.router_name ?? "-"}
+                          </div>
+                          {customer.router_ip && (
+                            <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                              <span>{customer.router_ip}</span>
+                              <CopyButton value={customer.router_ip} label="IP" />
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="px-5 py-3.5">
+                          <StatusBadge customer={customer} />
+                        </td>
+
+                        <td className="px-5 py-3.5 text-right">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <CustomerActions
+                              customer={customer}
+                              onCreatePPPoE={onCreatePPPoE}
+                              onView={onViewCustomer}
+                              onRenew={(c, responseData) =>
+                                handleCustomerRenewed(c, responseData)
+                              }
+                              onSuspend={handleCustomerSuspended}
+                              onDelete={handleCustomerDeleted}
+                              onActionError={handleActionError}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

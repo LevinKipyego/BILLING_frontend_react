@@ -20,6 +20,14 @@ export interface Customer {
 
     service_type: "HOTSPOT" | "PPPOE";
 
+    location: string;
+
+    address: string;
+
+    building: string;
+
+    floor: string;
+
     active: boolean;
 
     session_status: string;
