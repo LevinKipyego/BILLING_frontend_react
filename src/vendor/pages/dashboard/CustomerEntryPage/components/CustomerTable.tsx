@@ -11,7 +11,7 @@ import {
   MapPin,
 } from "lucide-react";
 
-import CustomerRow from "./CustomerRow";
+
 import CustomerActions from "./CustomerActions";
 import ServiceBadge from "./ServiceBadge";
 import StatusBadge from "./StatusBadge";
